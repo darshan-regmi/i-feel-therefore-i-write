@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Rules tests need the Firestore emulator, so they run through `npm run
+// Rules tests need the Firestore emulator, so they run through `pnpm run
 // test:rules` rather than the default unit-test run.
 export default defineConfig({
   test: {

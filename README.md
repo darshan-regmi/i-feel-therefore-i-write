@@ -97,7 +97,7 @@ Every required variable is documented in [`.env.example`](.env.example). Briefly
 ### Pages (the Next.js app)
 
 1. Create a Cloudflare Pages project pointed at this repo.
-2. Build command: `npx @cloudflare/next-on-pages@1`. Output dir: `.vercel/output/static`.
+2. Build command: `pnpm dlx @cloudflare/next-on-pages@1`. Output dir: `.vercel/output/static`.
 3. In the Pages project, add every env var from `.env.example` (Production and Preview).
 
 ### Cron worker (the daily sync trigger)
