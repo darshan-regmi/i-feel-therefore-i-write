@@ -25,32 +25,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
+          node-version: 22
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # Baseline: cloudflare-worker/worker.ts is missing the Cloudflare Worker
       # ambient types (ScheduledEvent, ExecutionContext). Non-blocking until the
       # worker has its own tsconfig or types; remove in the cleanup step.
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: pnpm exec tsc --noEmit
         continue-on-error: true
 
       # Baseline: 4 unescaped entities in about-the-author/page.tsx and one
       # unused variable in lib/notion.ts. Non-blocking until those are fixed.
       - name: Lint
-        run: npm run lint
+        run: pnpm run lint
         continue-on-error: true
 
       - name: Unit tests
-        run: npm test
+        run: pnpm test
 
       # The build reads Notion during static generation. Without repository
       # secrets it cannot be a hard gate yet, so keep it non-blocking.
       - name: Build
-        run: npm run build
+        run: pnpm run build
         continue-on-error: true
