@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getPoem } from "@/lib/poems";
 
-export const runtime = "edge";
 export const revalidate = 300;
 
 export const alt = "A poem by Darshan Regmi — i feel, therefore i write";

@@ -1,6 +1,5 @@
 // app/api/sync/route.ts
 // Runs on Cloudflare Pages (edge / Workers runtime). No Node APIs.
-export const runtime = 'edge';
 
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';

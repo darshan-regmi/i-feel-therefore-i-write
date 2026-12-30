@@ -6,7 +6,6 @@ import AuthLink from "@/components/journal/AuthLink";
 import PageShell from "@/components/journal/PageShell";
 
 export const revalidate = 300;
-export const runtime = "edge";
 
 export const metadata: Metadata = {
   title: "About the Author",

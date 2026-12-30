@@ -6,27 +6,28 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "preview": "next start",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "lint": "next lint",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-auth-overhaul \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-auth-overhaul \"vitest run --config vitest.rules.config.ts\"",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@notionhq/client": "^3.1.3",
+    "@opennextjs/cloudflare": "^1.21.2",
     "firebase": "^11.8.1",
     "framer-motion": "^12.16.0",
     "fuse.js": "^7.1.0",
     "lucide-react": "^0.513.0",
-    "next": "15.3.3",
+    "next": "~15.5.31",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-icons": "^5.5.0",
     "react-markdown": "^10.1.0",
-    "react-window": "^1.8.11",
-    "wrangler": "^3.114.14"
+    "react-window": "^1.8.11"
   },
   "devDependencies": {
-    "@cloudflare/next-on-pages": "^1.13.16",
     "@eslint/eslintrc": "^3",
     "@firebase/rules-unit-testing": "^4.0.1",
     "@next/bundle-analyzer": "^15.3.3",
@@ -36,11 +37,12 @@
     "@types/react-dom": "^18.0.11",
     "@types/react-window": "^1.8.8",
     "eslint": "^9",
-    "eslint-config-next": "15.3.3",
+    "eslint-config-next": "~15.5.31",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vite": "^6.4.6",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "wrangler": "^4.177.0"
   },
   "packageManager": "pnpm@12.15.0"
 }

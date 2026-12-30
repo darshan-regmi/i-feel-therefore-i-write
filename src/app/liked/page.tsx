@@ -5,7 +5,6 @@ import LikedView from "@/components/journal/LikedView";
 import PageShell from "@/components/journal/PageShell";
 
 export const revalidate = 300;
-export const runtime = "edge";
 
 export const metadata: Metadata = {
   title: "Liked poems",
