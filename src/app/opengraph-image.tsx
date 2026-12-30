@@ -1,6 +1,5 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
 
 export const alt = "i feel, therefore i write — poetry by Darshan Regmi";
 export const size = { width: 1200, height: 630 };

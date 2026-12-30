@@ -197,3 +197,8 @@ temp/
 *.bak
 *.orig
 .qodo/
+
+# cloudflare
+.open-next
+.wrangler
+.dev.vars*

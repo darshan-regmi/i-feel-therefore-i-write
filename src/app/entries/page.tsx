@@ -7,7 +7,6 @@ import IndexRow from "@/components/journal/IndexRow";
 import PageShell from "@/components/journal/PageShell";
 
 export const revalidate = 300;
-export const runtime = "edge";
 
 export const metadata: Metadata = {
   title: "Poems by Darshan Regmi",

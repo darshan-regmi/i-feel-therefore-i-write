@@ -13,7 +13,6 @@ import PageShell from "@/components/journal/PageShell";
 import PoemBody from "@/components/journal/PoemBody";
 
 export const revalidate = 300;
-export const runtime = "edge";
 
 type PoemRouteProps = { params: Promise<{ slug: string }> };
 

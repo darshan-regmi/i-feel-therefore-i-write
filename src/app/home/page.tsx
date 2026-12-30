@@ -8,7 +8,6 @@ import IndexRow from "@/components/journal/IndexRow";
 import PageShell from "@/components/journal/PageShell";
 
 export const revalidate = 300;
-export const runtime = "edge";
 
 export const metadata: Metadata = {
   title: "i feel, therefore i write | Poetry Collection by Darshan Regmi",
