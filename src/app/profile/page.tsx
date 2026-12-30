@@ -5,7 +5,6 @@ import PageShell from "@/components/journal/PageShell";
 import ProfileView from "@/components/journal/ProfileView";
 
 export const revalidate = 300;
-export const runtime = "edge";
 
 export const metadata: Metadata = {
   title: "Profile",

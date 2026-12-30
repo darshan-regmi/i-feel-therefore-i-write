@@ -3,4 +3,3 @@
 export { metadata, default } from "./home/page";
 
 export const revalidate = 300;
-export const runtime = "edge";

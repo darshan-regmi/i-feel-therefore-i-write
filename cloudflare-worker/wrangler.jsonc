@@ -1,0 +1,8 @@
+{
+  "name": "i-feel-sync-cron",
+  "main": "worker.ts",
+  "compatibility_date": "2025-01-01",
+  // Daily Notion to Firestore sync. SYNC_SECRET is a Worker secret and must match the site's.
+  "triggers": { "crons": ["0 0 * * *"] },
+  "vars": { "SITE_URL": "https://poetry.darshanregmi.com.np" }
+}

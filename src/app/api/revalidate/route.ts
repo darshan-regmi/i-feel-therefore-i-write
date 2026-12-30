@@ -1,4 +1,3 @@
-export const runtime = 'edge';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
