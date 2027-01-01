@@ -3,6 +3,7 @@ import {
   buildEntries,
   entryShortMeta,
   extractPoemId,
+  findPoem,
   formatLongDate,
   formatMonth,
   formatShortDate,
@@ -42,6 +43,14 @@ describe("entry numbers", () => {
     expect(entryShortMeta(entries[0])).toBe("001 · 01 nov");
   });
 
+  it("prefers the Notion No over date position", () => {
+    const entries = buildEntries([
+      { ...poem("a".repeat(32), "a", "2026-01-01T00:00:00.000Z"), no: 42 },
+    ]);
+
+    expect(entries[0].number).toBe("042");
+  });
+
   it("breaks equal timestamps by id so numbers are stable", () => {
     const entries = buildEntries([
       poem("c".repeat(32), "c", "2026-01-01T00:00:00.000Z"),
@@ -73,6 +82,20 @@ describe("poem slugs", () => {
     expect(extractPoemId(`i-would-${id}`)).toBe(id);
     expect(extractPoemId(id)).toBe(id);
     expect(extractPoemId("i-would")).toBeNull();
+  });
+
+  it("finds a poem by title when the URL carries a retired id", () => {
+    const poems = [
+      poem("a".repeat(32), "kept", "2026-01-01T00:00:00.000Z"),
+      poem("b".repeat(32), "untitled", "2026-01-01T00:00:00.000Z"),
+      poem("c".repeat(32), "untitled", "2026-01-02T00:00:00.000Z"),
+    ];
+    const old = "d".repeat(32);
+
+    expect(findPoem(poems, `kept-${old}`)?.id).toBe("a".repeat(32));
+    expect(findPoem(poems, `untitled-${old}`)).toBeNull();
+    expect(findPoem(poems, `untitled-${"c".repeat(32)}`)?.id).toBe("c".repeat(32));
+    expect(findPoem(poems, old)).toBeNull();
   });
 
   it("normalises dashed Notion UUIDs to the compact URL id", () => {
