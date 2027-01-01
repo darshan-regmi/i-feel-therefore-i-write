@@ -3,9 +3,7 @@ import { getPoemsFromNotion, type Poem } from "./notion";
 import {
   buildEntries,
   buildEntriesNewestFirst,
-  compactPoemId,
-  extractPoemId,
-  slugifyTitle,
+  findPoem,
   type Entry,
 } from "./journal";
 
@@ -33,22 +31,10 @@ export const getEntries = cache(async (): Promise<Entry[]> => {
   return buildEntriesNewestFirst(await getPoems());
 });
 
-/**
- * Resolve a poem URL. The trailing Notion id is the stable identifier; the
- * title before it is cosmetic. A bare title slug still works when it is unique,
- * and a bare Notion id keeps older links working.
- */
-export const getPoem = cache(async (slug: string): Promise<Poem | null> => {
-  const poems = await getPoems();
-  const id = extractPoemId(slug);
-
-  if (id) {
-    return poems.find((poem) => compactPoemId(poem.id) === id) ?? null;
-  }
-
-  const matches = poems.filter((poem) => slugifyTitle(poem.title) === slug);
-  return matches.length === 1 ? matches[0] : null;
-});
+/** Resolve a poem URL; see `findPoem` for the matching rules. */
+export const getPoem = cache(async (slug: string): Promise<Poem | null> =>
+  findPoem(await getPoems(), slug)
+);
 
 export async function getPoemNavigation(poem: Poem): Promise<{
   entry: Entry | null;

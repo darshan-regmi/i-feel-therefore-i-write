@@ -5,7 +5,7 @@ export const SITE_TIMEZONE = "Asia/Kathmandu";
 
 export type Entry = {
   poem: Poem;
-  /** Position by date, oldest first, zero-padded to three digits. */
+  /** Notion "No", else position by date, oldest first; zero-padded to three digits. */
   number: string;
   publishedAt: Date;
 };
@@ -70,7 +70,7 @@ export function buildEntries(poems: Poem[]): Entry[] {
     .sort(compareOldestFirst)
     .map((poem, index) => ({
       poem,
-      number: formatEntryNumber(index + 1),
+      number: formatEntryNumber(poem.no ?? index + 1),
       publishedAt: parsePoemDate(poem.createdAt),
     }));
 }
@@ -118,6 +118,20 @@ export function poemHref(poem: Poem): string {
  */
 export function compactPoemId(id: string): string {
   return id.replace(/-/g, "").toLowerCase();
+}
+
+/**
+ * Resolve a URL to a poem: by Notion id first, then by a unique title, so links
+ * shared before the database was recreated (new page ids) still land.
+ */
+export function findPoem(poems: Poem[], slug: string): Poem | null {
+  const id = extractPoemId(slug);
+  const byId = id && poems.find((poem) => compactPoemId(poem.id) === id);
+  if (byId) return byId;
+
+  const title = slug.replace(/-?(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i, "");
+  const matches = poems.filter((poem) => slugifyTitle(poem.title) === title);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 /** The trailing Notion page id is the stable part of a poem URL. */

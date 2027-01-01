@@ -53,7 +53,7 @@ A minimalist poetry-sharing web app built with Next.js. Poems live in a Notion d
                                           └──────────┘
 ```
 
-- **Poem content** is authored in Notion (status: `Published`). Notion is the only source of truth for titles and bodies.
+- **Poem content** is authored in Notion (status: `Published`). Notion is the only source of truth for titles and bodies. Database columns: `No` (number), `Title`, `Content` (text), `CreatedAt`, `UpdatedAt` (date), `Status`, `Author` (unused).
 - `/api/sync` upserts every published Notion poem into Firestore. It runs daily via a Cloudflare Worker cron and can also be triggered manually.
 - **Likes** live entirely in Firestore. The `poems` collection stores a `likes` counter per poem; the `likes` collection holds one `{poemId}_{userId}` doc per like.
 - The `/poem` page server-prefetches all like counts in one batched call and shares the user's liked-poem set across every `LikeButton` via React Context — so the UI hydrates without N round-trips.

@@ -34,6 +34,8 @@ function getDatabaseId(): string {
 // Types
 export interface Poem {
   id: string;
+  /** The hand-set "No" column; absent rows are numbered by date order. */
+  no?: number | null;
   title: string;
   content: string;
   description: string | null;
@@ -134,18 +136,26 @@ function extractPoemFromPage(page: PageObjectResponse): Poem {
             .trim()
         : null;
 
+    // CreatedAt and UpdatedAt are plain date columns: Notion's own page
+    // timestamps only say when a row was imported.
     const createdAtProp =
-      page.properties.CreatedAt?.type === 'created_time'
-        ? page.properties.CreatedAt.created_time
+      page.properties.CreatedAt?.type === 'date'
+        ? page.properties.CreatedAt.date?.start
         : undefined;
+    const updatedAtProp =
+      page.properties.UpdatedAt?.type === 'date'
+        ? page.properties.UpdatedAt.date?.start
+        : undefined;
+    const no = page.properties.No?.type === 'number' ? page.properties.No.number : null;
 
     return {
       id: page.id,
+      no,
       title: title || 'Untitled',
       content: content || '(No content)',
       description: descriptionProp && descriptionProp.length > 0 ? descriptionProp : null,
       createdAt: createdAtProp ?? page.created_time,
-      updatedAt: page.last_edited_time,
+      updatedAt: updatedAtProp ?? page.last_edited_time,
     };
   } catch (error) {
     console.error(`❌ Error extracting poem from page ${page.id}:`, error);
