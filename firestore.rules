@@ -12,13 +12,22 @@ service cloud.firestore {
       // Client SDK never creates poem docs anymore. Admin SDK bypasses rules.
       allow create: if false;
 
-      // Any signed-in user can increment/decrement `likes`, and nothing else.
+      // A signed-in user can move `likes` by one, and nothing else, only in the
+      // same write that adds (+1) or removes (-1) their own like doc.
       // `diff().affectedKeys()` reports only the fields that actually changed,
       // unlike `keys().hasOnly()` which looks at the full post-update doc.
       allow update: if request.auth != null
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
                     && request.resource.data.likes is int
-                    && request.resource.data.likes >= 0;
+                    && request.resource.data.likes >= 0
+                    && (likeChange(1, false, true) || likeChange(-1, true, false));
+
+      function likeChange(delta, before, after) {
+        let like = /databases/$(database)/documents/likes/$(poemId + '_' + request.auth.uid);
+        return request.resource.data.likes - resource.data.get('likes', 0) == delta
+               && exists(like) == before
+               && existsAfter(like) == after;
+      }
 
       // Deletion is admin-only.
       allow delete: if false;
@@ -37,14 +46,28 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && likeId == request.resource.data.poemId + "_" + request.auth.uid
                     && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.timestamp is timestamp;
+                    && request.resource.data.timestamp is timestamp
+                    && counterMoves(request.resource.data.poemId, 1);
 
-      // Users delete their own like docs to unlike.
+      // Users delete their own like docs to unlike. A missing or zero counter
+      // has nothing to take away, so there it only has to stay as it is.
       allow delete: if request.auth != null
-                    && request.auth.uid == resource.data.userId;
+                    && request.auth.uid == resource.data.userId
+                    && (counterMoves(resource.data.poemId, -1)
+                        || (counterMoves(resource.data.poemId, 0)
+                            && likesBefore(resource.data.poemId) <= 0));
 
       // Likes are never updated, only created or deleted.
       allow update: if false;
+
+      function likesBefore(poemId) {
+        return get(/databases/$(database)/documents/poems/$(poemId)).data.get('likes', 0);
+      }
+
+      function counterMoves(poemId, delta) {
+        let poem = /databases/$(database)/documents/poems/$(poemId);
+        return getAfter(poem).data.get('likes', 0) - likesBefore(poemId) == delta;
+      }
     }
 
     // Deny everything else by default.

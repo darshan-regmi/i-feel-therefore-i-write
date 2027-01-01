@@ -5,9 +5,25 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, type Firestore } from "firebase/firestore";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  increment,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type Firestore,
+} from "firebase/firestore";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { getFirebaseDb } from "../lib/firebase";
+import { togglePoemLike } from "../lib/likes";
 import { migrateLikes } from "./firebaseUtils";
+
+vi.mock("../lib/firebase", () => ({
+  getFirebaseDb: vi.fn(),
+  getFirebaseAuth: vi.fn(),
+}));
 
 const NEW_UID = "new-user";
 const OLD_UID = "anon-user";
@@ -35,7 +51,7 @@ afterAll(async () => {
 });
 
 describe("like migration", () => {
-  it("writes a rule-compliant batch and leaves the stored counter alone", async () => {
+  it("counts each migrated like once, and skips poems with no document", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, "poems", "poem-a"), { likes: 1 });
@@ -44,7 +60,7 @@ describe("like migration", () => {
 
     const userDb = testEnv.authenticatedContext(NEW_UID).firestore();
     const written = await migrateLikes(
-      { uid: OLD_UID, poemIds: POEM_IDS },
+      { uid: OLD_UID, poemIds: [...POEM_IDS, "poem-gone"] },
       NEW_UID,
       // rules-unit-testing carries its own copy of the Firestore type, but the
       // instance is the same client SDK at runtime.
@@ -62,10 +78,9 @@ describe("like migration", () => {
       });
       expect(typeof like.data()?.timestamp.toDate).toBe("function");
 
-      // The anonymous like already incremented the counter; migration must
-      // never increment it again.
+      // The anonymous like doc stays, so the account's like is counted too.
       const poem = await getDoc(doc(userDb, "poems", poemId));
-      expect(poem.data()?.likes).toBe(1);
+      expect(poem.data()?.likes).toBe(2);
     }
   });
 
@@ -137,5 +152,144 @@ describe("like migration", () => {
     const userDb = testEnv.authenticatedContext(NEW_UID).firestore();
 
     await assertFails(getDoc(doc(userDb, "likes", `poem-a_${OLD_UID}`)));
+  });
+});
+
+describe("like counter", () => {
+  const LIKE_ID = `poem-a_${NEW_UID}`;
+  const record = { poemId: "poem-a", userId: NEW_UID, timestamp: new Date() };
+
+  async function seed(poem: object, liked = false) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, "poems", "poem-a"), poem);
+      if (liked) await setDoc(doc(adminDb, "likes", LIKE_ID), record);
+    });
+  }
+
+  function user() {
+    return testEnv
+      .authenticatedContext(NEW_UID)
+      .firestore() as unknown as Firestore;
+  }
+
+  /** One batch: optionally add or remove the like doc, then write the counter. */
+  function batched(
+    like: "add" | "remove" | "none",
+    ...counts: Array<number | ReturnType<typeof increment>>
+  ) {
+    const db = user();
+    const batch = writeBatch(db);
+    if (like === "add") batch.set(doc(db, "likes", LIKE_ID), record);
+    if (like === "remove") batch.delete(doc(db, "likes", LIKE_ID));
+    for (const likes of counts) {
+      batch.update(doc(db, "poems", "poem-a"), { likes });
+    }
+    return batch.commit();
+  }
+
+  it("lets the app like and unlike", async () => {
+    await seed({ likes: 5 });
+    const db = user();
+    vi.mocked(getFirebaseDb).mockReturnValue(db);
+
+    for (const expected of [
+      { liked: true, likes: 6 },
+      { liked: false, likes: 5 },
+    ]) {
+      await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual(expected);
+      const poem = await getDoc(doc(db, "poems", "poem-a"));
+      expect(poem.data()?.likes).toBe(expected.likes);
+    }
+  });
+
+  it("lets the app like and unlike a poem with no counter yet", async () => {
+    await seed({ title: "t" });
+    vi.mocked(getFirebaseDb).mockReturnValue(user());
+
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: true,
+      likes: 1,
+    });
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: false,
+      likes: 0,
+    });
+  });
+
+  it("lets the app unlike when there is no counter", async () => {
+    await seed({ title: "t" }, true);
+    vi.mocked(getFirebaseDb).mockReturnValue(user());
+
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: false,
+      likes: 0,
+    });
+  });
+
+  it("rejects creating or deleting a like doc without the counter", async () => {
+    await seed({ likes: 5 });
+    await assertFails(setDoc(doc(user(), "likes", LIKE_ID), record));
+    await assertFails(batched("add"));
+
+    await seed({ likes: 5 }, true);
+    await assertFails(deleteDoc(doc(user(), "likes", LIKE_ID)));
+    await assertFails(batched("remove"));
+  });
+
+  it("rejects a like doc for a poem with no document", async () => {
+    await assertFails(setDoc(doc(user(), "likes", LIKE_ID), record));
+  });
+
+  it("lets the app unlike when the counter is already zero", async () => {
+    await seed({ likes: 0 }, true);
+    vi.mocked(getFirebaseDb).mockReturnValue(user());
+
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: false,
+      likes: 0,
+    });
+  });
+
+  it("rejects a counter change without a like doc change", async () => {
+    await seed({ likes: 5 });
+    const poem = doc(user(), "poems", "poem-a");
+    for (const likes of [6, 4, 500]) {
+      await assertFails(updateDoc(poem, { likes }));
+    }
+
+    await seed({ likes: 5 }, true);
+    await assertFails(updateDoc(poem, { likes: 6 }));
+    await assertFails(updateDoc(poem, { likes: 4 }));
+  });
+
+  it("rejects the wrong amount or direction", async () => {
+    await seed({ likes: 5 });
+    await assertFails(batched("add", 7));
+    await assertFails(batched("add", 4));
+
+    await seed({ likes: 5 }, true);
+    await assertFails(batched("remove", 3));
+    await assertFails(batched("remove", 6));
+  });
+
+  it("rejects writing the counter twice in one batch", async () => {
+    await seed({ likes: 5 });
+    await assertFails(batched("add", increment(1), increment(1)));
+    await assertFails(batched("add", 6, 7));
+
+    await seed({ likes: 5 }, true);
+    await assertFails(batched("remove", increment(-1), increment(-1)));
+  });
+
+  it("rejects using someone else's like doc", async () => {
+    await seed({ likes: 5 });
+    const db = testEnv
+      .authenticatedContext("someone-else")
+      .firestore() as unknown as Firestore;
+    const batch = writeBatch(db);
+    batch.set(doc(db, "likes", LIKE_ID), record);
+    batch.update(doc(db, "poems", "poem-a"), { likes: increment(1) });
+    await assertFails(batch.commit());
   });
 });

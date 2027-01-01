@@ -142,22 +142,3 @@ export async function togglePoemLike(
 
   return { liked: true, likes: currentLikes + 1 };
 }
-
-/** Remove every like owned by this account, in batches the rules allow. */
-export async function deleteOwnLikes(uid: string): Promise<void> {
-  if (!uid) return;
-
-  const db = getFirebaseDb();
-  const snapshot = await getDocs(
-    query(collection(db, LIKES), where("userId", "==", uid))
-  );
-
-  const refs = snapshot.docs.map((like) => like.ref);
-  for (let index = 0; index < refs.length; index += 450) {
-    const batch = writeBatch(db);
-    for (const ref of refs.slice(index, index + 450)) {
-      batch.delete(ref);
-    }
-    await batch.commit();
-  }
-}
