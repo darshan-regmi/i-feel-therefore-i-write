@@ -46,14 +46,28 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && likeId == request.resource.data.poemId + "_" + request.auth.uid
                     && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.timestamp is timestamp;
+                    && request.resource.data.timestamp is timestamp
+                    && counterMoves(request.resource.data.poemId, 1);
 
-      // Users delete their own like docs to unlike.
+      // Users delete their own like docs to unlike. A missing or zero counter
+      // has nothing to take away, so there it only has to stay as it is.
       allow delete: if request.auth != null
-                    && request.auth.uid == resource.data.userId;
+                    && request.auth.uid == resource.data.userId
+                    && (counterMoves(resource.data.poemId, -1)
+                        || (counterMoves(resource.data.poemId, 0)
+                            && likesBefore(resource.data.poemId) <= 0));
 
       // Likes are never updated, only created or deleted.
       allow update: if false;
+
+      function likesBefore(poemId) {
+        return get(/databases/$(database)/documents/poems/$(poemId)).data.get('likes', 0);
+      }
+
+      function counterMoves(poemId, delta) {
+        let poem = /databases/$(database)/documents/poems/$(poemId);
+        return getAfter(poem).data.get('likes', 0) - likesBefore(poemId) == delta;
+      }
     }
 
     // Deny everything else by default.

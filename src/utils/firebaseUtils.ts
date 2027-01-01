@@ -1,11 +1,13 @@
 import {
   doc,
   getDoc,
+  increment,
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
 
 const LIKES_COLLECTION = "likes";
+const POEMS_COLLECTION = "poems";
 
 /**
  * The anonymous session whose likes should follow the visitor into a real
@@ -24,9 +26,8 @@ export type AnonymousLikesSnapshot = {
  * existing like would count as an update and reject the whole batch. Only
  * missing likes are written, so a rerun after a partial success is safe.
  *
- * The old anonymous docs are deliberately left in place: only their owner can
- * delete them, and they already contributed to the poem's stored like counter,
- * so touching the counter here would count each migrated like twice.
+ * The old anonymous docs are left in place, since only their owner can delete
+ * them. Each new like doc adds one to its poem's counter, as the rules require.
  *
  * Returns the number of likes written.
  */
@@ -51,24 +52,28 @@ export async function migrateLikes(
     (_poemId, index) => !existing[index].exists()
   );
 
-  if (missingPoemIds.length === 0) return 0;
+  // One batch per poem keeps each write within the rules' access-call limit.
+  const written = await Promise.all(
+    missingPoemIds.map(async (poemId) => {
+      const poemRef = doc(store, POEMS_COLLECTION, poemId);
+      // A like can only be written alongside its poem's counter.
+      if (!(await getDoc(poemRef)).exists()) return false;
 
-  const batch = writeBatch(store);
-
-  for (const poemId of missingPoemIds) {
-    // The rules require likes/{poemId}_{uid} with a matching userId and a
-    // timestamp. These docs are known to be absent, so this is a create.
-    batch.set(doc(store, LIKES_COLLECTION, `${poemId}_${toUID}`), {
-      poemId,
-      userId: toUID,
-      timestamp: new Date(),
-    });
-  }
-
-  await batch.commit();
-  console.log(
-    `✅ Migrated ${missingPoemIds.length} likes from ${fromUID} → ${toUID}`
+      const batch = writeBatch(store);
+      // These like docs are known to be absent, so this is a create.
+      batch.set(doc(store, LIKES_COLLECTION, `${poemId}_${toUID}`), {
+        poemId,
+        userId: toUID,
+        timestamp: new Date(),
+      });
+      batch.update(poemRef, { likes: increment(1) });
+      await batch.commit();
+      return true;
+    })
   );
 
-  return missingPoemIds.length;
+  const count = written.filter(Boolean).length;
+  console.log(`✅ Migrated ${count} likes from ${fromUID} → ${toUID}`);
+
+  return count;
 }

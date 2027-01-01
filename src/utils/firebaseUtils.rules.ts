@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   assertFails,
-  assertSucceeds,
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
+  deleteDoc,
   doc,
   getDoc,
   increment,
@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 describe("like migration", () => {
-  it("writes a rule-compliant batch and leaves the stored counter alone", async () => {
+  it("counts each migrated like once, and skips poems with no document", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, "poems", "poem-a"), { likes: 1 });
@@ -60,7 +60,7 @@ describe("like migration", () => {
 
     const userDb = testEnv.authenticatedContext(NEW_UID).firestore();
     const written = await migrateLikes(
-      { uid: OLD_UID, poemIds: POEM_IDS },
+      { uid: OLD_UID, poemIds: [...POEM_IDS, "poem-gone"] },
       NEW_UID,
       // rules-unit-testing carries its own copy of the Firestore type, but the
       // instance is the same client SDK at runtime.
@@ -78,10 +78,9 @@ describe("like migration", () => {
       });
       expect(typeof like.data()?.timestamp.toDate).toBe("function");
 
-      // The anonymous like already incremented the counter; migration must
-      // never increment it again.
+      // The anonymous like doc stays, so the account's like is counted too.
       const poem = await getDoc(doc(userDb, "poems", poemId));
-      expect(poem.data()?.likes).toBe(1);
+      expect(poem.data()?.likes).toBe(2);
     }
   });
 
@@ -204,9 +203,42 @@ describe("like counter", () => {
     }
   });
 
-  it("lets the app like a poem with no counter yet", async () => {
+  it("lets the app like and unlike a poem with no counter yet", async () => {
     await seed({ title: "t" });
-    await assertSucceeds(batched("add", increment(1)));
+    vi.mocked(getFirebaseDb).mockReturnValue(user());
+
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: true,
+      likes: 1,
+    });
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: false,
+      likes: 0,
+    });
+  });
+
+  it("lets the app unlike when there is no counter", async () => {
+    await seed({ title: "t" }, true);
+    vi.mocked(getFirebaseDb).mockReturnValue(user());
+
+    await expect(togglePoemLike("poem-a", NEW_UID)).resolves.toEqual({
+      liked: false,
+      likes: 0,
+    });
+  });
+
+  it("rejects creating or deleting a like doc without the counter", async () => {
+    await seed({ likes: 5 });
+    await assertFails(setDoc(doc(user(), "likes", LIKE_ID), record));
+    await assertFails(batched("add"));
+
+    await seed({ likes: 5 }, true);
+    await assertFails(deleteDoc(doc(user(), "likes", LIKE_ID)));
+    await assertFails(batched("remove"));
+  });
+
+  it("rejects a like doc for a poem with no document", async () => {
+    await assertFails(setDoc(doc(user(), "likes", LIKE_ID), record));
   });
 
   it("lets the app unlike when the counter is already zero", async () => {
